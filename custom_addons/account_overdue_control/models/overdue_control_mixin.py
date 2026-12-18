@@ -156,7 +156,7 @@ class AccountOverdueControlMixin(models.AbstractModel):
     def _check_overdue_control(self):
         """Raise for blocked documents; return the ``(document, status)`` bypassed by an authorizer."""
         candidates = self._overdue_control_candidates()
-        if self.env.context.get('skip_overdue_control') or not candidates:
+        if not candidates:
             return []
         blocked = [(doc, st) for doc, st in candidates._get_credit_control_statuses().items() if st['blocked']]
         if not blocked:
