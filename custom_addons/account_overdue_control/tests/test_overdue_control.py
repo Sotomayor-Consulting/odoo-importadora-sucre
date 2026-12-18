@@ -57,7 +57,17 @@ class TestOverdueControl(AccountTestInvoicingCommon):
             post=False,
         )
         cls.old_invoice.invoice_payment_term_id = cls.term_30_days
-        cls.old_invoice.with_context(skip_overdue_control=True).action_post()
+        cls._post_without_credit_control(cls.old_invoice)
+
+    @classmethod
+    def _post_without_credit_control(cls, moves):
+        """Post setup invoices as if they predated the control: it is switched off on the company
+        meanwhile (a context key would let any RPC caller skip the block)."""
+        company = moves.company_id.sudo()
+        previous = {fname: company[fname] for fname in ('overdue_control_enabled', 'account_use_credit_limit')}
+        company.write({'overdue_control_enabled': False, 'account_use_credit_limit': False})
+        moves.action_post()
+        company.write(previous)
 
     def _new_invoice(self, partner=None, term=False, invoice_date=None, amounts=None):
         invoice = self.init_invoice(
@@ -103,7 +113,7 @@ class TestOverdueControl(AccountTestInvoicingCommon):
             term=self.term_30_days,
             invoice_date=self.today - timedelta(days=31),
         )
-        due_yesterday.with_context(skip_overdue_control=True).action_post()
+        self._post_without_credit_control(due_yesterday)
 
         check_inv.invalidate_recordset()
         self.assertTrue(check_inv.overdue_control_blocked)
@@ -261,6 +271,17 @@ class TestOverdueControl(AccountTestInvoicingCommon):
         invoice = self._new_invoice()
         with self.assertRaisesRegex(UserError, 'ask a credit authorizer'):
             invoice.sudo().action_post()
+
+    def test_client_context_does_not_bypass_block(self):
+        """RPC callers choose the context: no context key may disable the control."""
+        invoice = self._new_invoice()
+        order = self._new_sale_order()
+        with self.assertRaisesRegex(UserError, 'ask a credit authorizer'):
+            invoice.with_context(skip_overdue_control=True).action_post()
+        with self.assertRaisesRegex(UserError, 'ask a credit authorizer'):
+            order.with_context(skip_overdue_control=True).action_confirm()
+        self.assertEqual(invoice.state, 'draft')
+        self.assertEqual(order.state, 'draft')
 
     def test_non_authorizer_cannot_spoof_bypass_reason(self):
         """A non-authorizer cannot pre-fill overdue_bypass_reason via write or create."""

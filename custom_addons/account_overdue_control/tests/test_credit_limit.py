@@ -133,7 +133,11 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
             'name': '30 days',
             'line_ids': [Command.create({'value': 'percent', 'value_amount': 100, 'nb_days': 30})],
         })
-        old.with_context(skip_overdue_control=True).action_post()
+        # Posted as if it predated the control: switch it off on the company meanwhile.
+        previous = {fname: self.company[fname] for fname in ('overdue_control_enabled', 'account_use_credit_limit')}
+        self.company.sudo().write({'overdue_control_enabled': False, 'account_use_credit_limit': False})
+        old.action_post()
+        self.company.sudo().write(previous)
         return old
 
     def test_overdue_and_credit_limit_reasons_in_one_message(self):
