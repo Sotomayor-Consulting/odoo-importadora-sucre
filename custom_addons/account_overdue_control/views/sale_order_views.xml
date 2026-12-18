@@ -3,36 +3,36 @@
     <record id="view_order_form_overdue_control" model="ir.ui.view">
         <field name="name">sale.order.form.overdue.control</field>
         <field name="model">sale.order</field>
-        <field name="inherit_id" ref="sale.view_order_form" />
+        <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
+            <!-- The credit block banner already includes the native credit limit warning. -->
+            <xpath expr="//div[field[@name='partner_credit_warning']]" position="attributes">
+                <attribute name="invisible">partner_credit_warning == '' or overdue_control_blocked</attribute>
+            </xpath>
             <xpath expr="//form/sheet" position="before">
-                <field name="overdue_control_blocked" invisible="1" />
-                <field name="overdue_control_can_view_invoices" invisible="1" />
-                <div class="alert alert-danger"
-                    role="alert"
-                    invisible="not overdue_control_blocked">
-                    <field name="overdue_control_message" readonly="1" class="mb-0" />
-                    <span class="d-block">This document will remain as a quotation until overdue invoices are
-                        settled or authorized.</span>
-                    <div class="d-flex gap-2">
-                        <button name="action_view_overdue_invoices" type="object"
-                            class="btn btn-link alert-link p-0 align-baseline"
-                            string="View overdue invoices"
-                            invisible="not overdue_control_can_view_invoices" />
-                        <button name="action_open_overdue_bypass_wizard" type="object"
-                            class="btn btn-sm btn-outline-danger ms-auto"
-                            string="Bypass block"
-                            groups="account_overdue_control.group_overdue_control_bypass" />
+                <div class="alert alert-danger d-flex align-items-center gap-2" role="alert"
+                     invisible="not overdue_control_blocked">
+                    <div class="flex-grow-1">
+                        <field name="overdue_control_message" class="fw-bold"/>
+                        <div>This quotation cannot be confirmed until the customer's debt is settled or a credit authorizer approves it.</div>
                     </div>
+                    <button name="action_view_overdue_invoices" type="object" string="View overdue invoices"
+                            class="btn btn-link" invisible="not overdue_control_can_view_invoices"/>
+                    <button name="action_open_credit_request_wizard" type="object" string="Request unblock"
+                            class="btn btn-secondary" groups="!account_overdue_control.group_overdue_control_bypass"/>
+                    <button name="action_open_overdue_bypass_wizard" type="object" string="Bypass block"
+                            class="btn btn-secondary" groups="account_overdue_control.group_overdue_control_bypass"/>
                 </div>
             </xpath>
+            <!-- Payment terms come from the customer; only credit authorizers may change them. -->
+            <field name="payment_term_id" position="attributes">
+                <attribute name="readonly">not can_edit_payment_term</attribute>
+            </field>
             <xpath expr="//page[@name='other_information']" position="inside">
-                <group invisible="not overdue_bypass_reason">
-                    <group string="Overdue Control Bypass" name="overdue_bypass_info">
-                        <field name="overdue_bypass_user_id" />
-                        <field name="overdue_bypass_date" />
-                        <field name="overdue_bypass_reason" />
-                    </group>
+                <group string="Overdue Control Bypass" name="overdue_bypass_info" invisible="not overdue_bypass_reason">
+                    <field name="overdue_bypass_user_id" widget="many2one_avatar_user"/>
+                    <field name="overdue_bypass_date"/>
+                    <field name="overdue_bypass_reason"/>
                 </group>
             </xpath>
         </field>

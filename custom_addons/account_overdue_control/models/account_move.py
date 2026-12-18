@@ -1,208 +1,105 @@
-from markupsafe import Markup
-
-from odoo import _, api, fields, models
+from odoo import _, api, models
 from odoo.exceptions import AccessError, UserError
+
+from ..const import SALE_INVOICING_GROUP
 
 
 class AccountMove(models.Model):
-    _inherit = 'account.move'
+    _name = 'account.move'
+    _inherit = ['account.move', 'account.overdue.control.mixin']
 
-    overdue_control_blocked = fields.Boolean(
-        compute='_compute_overdue_control',
-        string='Blocked by Overdue Invoices',
-    )
-    overdue_control_message = fields.Char(
-        compute='_compute_overdue_control',
-        string='Overdue Control Message',
-    )
-    overdue_control_can_view_invoices = fields.Boolean(
-        compute='_compute_overdue_control_can_view_invoices',
-    )
-    overdue_bypass_reason = fields.Text(
-        string='Overdue Bypass Reason',
-        copy=False,
-        readonly=True,
-    )
-    overdue_bypass_user_id = fields.Many2one(
-        'res.users',
-        string='Overdue Bypass Approved By',
-        copy=False,
-        readonly=True,
-    )
-    overdue_bypass_date = fields.Datetime(
-        string='Overdue Bypass Date',
-        copy=False,
-        readonly=True,
-    )
-
-    @api.depends('partner_id', 'company_id', 'move_type', 'state')
+    @api.depends('partner_id', 'company_id', 'move_type', 'state', 'tax_totals')
     def _compute_overdue_control(self):
-        candidates = self.filtered(
-            lambda m: m.move_type == 'out_invoice' and m.state == 'draft' and m.partner_id
-        )
-        for move in self - candidates:
-            move.overdue_control_blocked = False
-            move.overdue_control_message = ''
-        if not candidates:
-            return
+        return super()._compute_overdue_control()
 
-        pairs = [
-            (m.partner_id._origin.commercial_partner_id, m.company_id._origin)
-            for m in candidates
-        ]
-        statuses = self.env['res.partner']._get_overdue_control_status_batch(
-            pairs,
-            exclude_move_ids=candidates._origin.ids,
-        )
-        for move in candidates:
-            key = (move.partner_id._origin.commercial_partner_id.id, move.company_id._origin.id)
-            status = statuses.get(key)
-            if status and status['blocked']:
-                move.overdue_control_blocked = True
-                move.overdue_control_message = status['message']
-            else:
-                move.overdue_control_blocked = False
-                move.overdue_control_message = ''
+    def _overdue_control_candidates(self):
+        return self.filtered(lambda m: m.move_type == 'out_invoice' and m.state == 'draft' and m.partner_id)
 
-    def _compute_overdue_control_can_view_invoices(self):
-        can_view = (
-            self.env.user.has_group('account.group_account_readonly')
-            or self.env.user.has_group('account.group_account_invoice')
-        )
-        self.overdue_control_can_view_invoices = can_view
-
-    def _get_overdue_control_status(self):
-        self.ensure_one()
-        if self.move_type != 'out_invoice' or self.state != 'draft' or not self.partner_id:
-            return self.env['res.partner']._empty_overdue_status()
-        return self.partner_id._get_overdue_control_status(
-            self.company_id,
-            exclude_ids=self._origin.ids,
-        )
-
-    def action_view_overdue_invoices(self):
-        self.ensure_one()
-        status = self._get_overdue_control_status()
-        return self.partner_id._action_view_overdue_invoices(
-            status['invoices'],
-            lines=status['lines'],
-            has_entries=status['has_entries'],
-        )
-
-    def action_open_overdue_bypass_wizard(self):
-        self.ensure_one()
-        if not self.env.user.has_group('account_overdue_control.group_overdue_control_bypass'):
-            raise AccessError(_("You are not authorized to bypass the overdue invoices block."))
-        status = self._get_overdue_control_status()
-        if not status['blocked']:
-            raise UserError(_("This invoice is not currently blocked by overdue invoices."))
+    def _overdue_control_texts(self):
         return {
-            'type': 'ir.actions.act_window',
-            'name': _('Bypass Overdue Invoices Block'),
-            'res_model': 'account.overdue.bypass.wizard',
-            'view_mode': 'form',
-            'target': 'new',
-            'context': {
-                'default_res_model': 'account.move',
-                'default_res_id': self.id,
-                'default_partner_id': self.partner_id.commercial_partner_id.id,
-                'default_overdue_message': status['message'],
-            },
+            'blocked': _(
+                "The following invoices cannot be posted because the customer has overdue invoices "
+                "or has exceeded their credit limit:\n%(lines)s\n\n"
+                "Register the pending payments, or ask a credit authorizer to bypass the block "
+                "with a reason."
+            ),
+            'missing_reason': _(
+                "A bypass reason is required to post the following invoices for customers "
+                "blocked by credit control:\n%(lines)s\n\n"
+                "Use the 'Bypass block' button on the invoice to enter the authorization reason."
+            ),
+            'done_state': 'posted',
         }
+
+    def _get_credit_control_statuses(self):
+        """Invoices of confirmed sales orders skip the overdue check: the order was the control point
+        and the goods may already be delivered. The native credit limit still applies."""
+        order_invoices = self.filtered(lambda m: m._is_sale_order_invoice())
+        statuses = super(AccountMove, self - order_invoices)._get_credit_control_statuses()
+        Partner = self.env['res.partner']
+        for move in order_invoices:
+            statuses[move] = Partner._merge_credit_limit_status(None, move.sudo().partner_credit_warning)
+        return statuses
 
     def button_draft(self):
         res = super().button_draft()
-        self.filtered('overdue_bypass_reason').write({
-            'overdue_bypass_reason': False,
-            'overdue_bypass_user_id': False,
-            'overdue_bypass_date': False,
-        })
+        self._reset_overdue_bypass()
+        return res
+
+    def button_cancel(self):
+        res = super().button_cancel()
+        self._close_unblock_requests_if_cancelled()
         return res
 
     def _post(self, soft=True):
-        if self.env.context.get('skip_overdue_control'):
-            return super()._post(soft=soft)
-
-        draft_invoices = self.filtered(
-            lambda m: m.move_type == 'out_invoice' and m.state == 'draft' and m.partner_id
-        )
-        to_log = []
-        if draft_invoices:
-            can_bypass = self.env.user.has_group('account_overdue_control.group_overdue_control_bypass')
-            pairs = [
-                (m.partner_id.commercial_partner_id, m.company_id)
-                for m in draft_invoices
-            ]
-            statuses = self.env['res.partner']._get_overdue_control_status_batch(
-                pairs,
-                exclude_move_ids=draft_invoices.ids,
-            )
-            blocked = []
-            missing_reason = []
-            for move in draft_invoices:
-                key = (move.partner_id.commercial_partner_id.id, move.company_id.id)
-                status = statuses.get(key)
-                if not status or not status['blocked']:
-                    continue
-                if can_bypass:
-                    if (move.overdue_bypass_reason or '').strip():
-                        to_log.append((move, status))
-                    else:
-                        missing_reason.append((move, status))
-                else:
-                    blocked.append((move, status))
-
-            if blocked:
-                lines = "\n".join(
-                    "- %s: %s" % (
-                        move.name if move.name and move.name != '/' else move.partner_id.display_name,
-                        status['message'],
-                    )
-                    for move, status in blocked
-                )
-                raise UserError(_(
-                    "The following invoices cannot be posted because the customer has overdue invoices "
-                    "past their payment term due dates:\n%(lines)s\n\n"
-                    "Register the pending payments, exempt the customer with a reason, "
-                    "or ask an authorized user to bypass the block with a reason.",
-                    lines=lines,
-                ))
-
-            if missing_reason:
-                lines = "\n".join(
-                    "- %s: %s" % (
-                        move.name if move.name and move.name != '/' else move.partner_id.display_name,
-                        status['message'],
-                    )
-                    for move, status in missing_reason
-                )
-                raise UserError(_(
-                    "A bypass reason is required to post the following invoices for customers with "
-                    "overdue invoices:\n%(lines)s\n\n"
-                    "Use the 'Bypass block' button on the invoice to enter the authorization reason.",
-                    lines=lines,
-                ))
-
-            now = fields.Datetime.now()
-            for move, _status in to_log:
-                vals = {}
-                if not move.overdue_bypass_user_id:
-                    vals['overdue_bypass_user_id'] = self.env.user.id
-                if not move.overdue_bypass_date:
-                    vals['overdue_bypass_date'] = now
-                if vals:
-                    move.write(vals)
-
+        candidates = self._overdue_control_candidates()
+        bypassed = candidates._check_overdue_control()
         posted = super()._post(soft=soft)
-
-        for move, status in to_log:
-            if move.state != 'posted':
-                continue
-            body = _(
-                "Posted by %(user)s bypassing the overdue invoices block. %(message)s Reason: %(reason)s",
-                user=self.env.user.display_name,
-                message=status['message'],
-                reason=(move.overdue_bypass_reason or '').strip(),
-            )
-            move.message_post(body=Markup("<p>%s</p>") % body)
+        candidates._after_overdue_control(bypassed)
         return posted
+
+    # ------------------------------------------------------------------
+    # Invoicing from sales orders (salespeople without Invoicing rights)
+    # ------------------------------------------------------------------
+
+    def _is_sale_order_invoice(self):
+        """Customer invoice whose product lines all come from sales orders."""
+        self.ensure_one()
+        product_lines = self.invoice_line_ids.filtered(lambda line: line.display_type == 'product')
+        return bool(
+            self.move_type == 'out_invoice'
+            and product_lines
+            and all(line.sale_line_ids for line in product_lines)
+        )
+
+    def action_post_sale_invoice(self):
+        """Post draft invoices created from sales orders. Salespeople only read invoices, so posting
+        runs as superuser after the checks; ``_post`` still applies the credit control."""
+        if not self.env.user.has_group(SALE_INVOICING_GROUP):
+            raise AccessError(_("You are not allowed to post invoices from sales orders."))
+        self.check_access('read')
+        for move in self:
+            if move.state != 'draft' or not move._is_sale_order_invoice():
+                raise UserError(_(
+                    "%(invoice)s cannot be posted from Sales: only draft customer invoices whose lines "
+                    "all come from sales orders can be posted. Ask the accounting team to post it.",
+                    invoice=move.display_name,
+                ))
+        return self.sudo().action_post()
+
+    def _sale_invoice_edi_env(self):
+        """Salespeople send the SRI documents of the invoices they post as superuser: the EDI export
+        reads accounting configuration (taxes, SRI payment methods, signing certificate)."""
+        user = self.env.user
+        if self.env.su or user.has_group('account.group_account_invoice') or not user.has_group(SALE_INVOICING_GROUP):
+            return self
+        self.check_access('read')
+        if all(move._is_sale_order_invoice() for move in self):
+            return self.sudo()
+        return self  # anything else keeps the native access error
+
+    def button_process_edi_web_services(self):
+        return super(AccountMove, self._sale_invoice_edi_env()).button_process_edi_web_services()
+
+    def action_retry_edi_documents_error(self):
+        return super(AccountMove, self._sale_invoice_edi_env()).action_retry_edi_documents_error()

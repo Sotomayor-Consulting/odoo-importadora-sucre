@@ -1,6 +1,8 @@
 from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
 
+from ..const import AUTHORIZER_GROUP
+
 
 class AccountOverdueBypassWizard(models.TransientModel):
     _name = 'account.overdue.bypass.wizard'
@@ -27,12 +29,12 @@ class AccountOverdueBypassWizard(models.TransientModel):
 
     def action_confirm_bypass(self):
         self.ensure_one()
-        if not self.env.user.has_group('account_overdue_control.group_overdue_control_bypass'):
-            raise AccessError(_("You are not authorized to bypass the overdue invoices block."))
+        if not self.env.user.has_group(AUTHORIZER_GROUP):
+            raise AccessError(_("You are not authorized to bypass the credit block."))
 
         reason = (self.reason or '').strip()
         if not reason:
-            raise UserError(_("Please enter a valid reason to bypass the overdue invoices block."))
+            raise UserError(_("Please enter a valid reason to bypass the credit block."))
 
         record = self.env[self.res_model].browse(self.res_id).exists()
         if not record:
