@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from odoo import fields
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, tagged
 
@@ -19,21 +19,23 @@ class TestOverdueControl(AccountTestInvoicingCommon):
     def setUpClass(cls):
         super().setUpClass()
         cls.today = fields.Date.context_today(cls.env.user)
+        # Keep the common test user as a regular non-authorizer after super() sets up test partners.
+        cls.env.user.group_ids -= cls.env.ref('account_overdue_control.group_overdue_control_bypass')
         cls.env.user.group_ids += cls.env.ref('sales_team.group_sale_salesman')
 
         cls.term_30_days = cls.env['account.payment.term'].create({
             'name': '30 days',
-            'line_ids': [(0, 0, {'value': 'percent', 'value_amount': 100, 'nb_days': 30})],
+            'line_ids': [Command.create({'value': 'percent', 'value_amount': 100, 'nb_days': 30})],
         })
         cls.term_immediate = cls.env['account.payment.term'].create({
             'name': 'Immediate',
-            'line_ids': [(0, 0, {'value': 'percent', 'value_amount': 100, 'nb_days': 0})],
+            'line_ids': [Command.create({'value': 'percent', 'value_amount': 100, 'nb_days': 0})],
         })
         cls.term_split = cls.env['account.payment.term'].create({
             'name': '50% 15 days / 50% 45 days',
             'line_ids': [
-                (0, 0, {'value': 'percent', 'value_amount': 50, 'nb_days': 15}),
-                (0, 0, {'value': 'percent', 'value_amount': 50, 'nb_days': 45}),
+                Command.create({'value': 'percent', 'value_amount': 50, 'nb_days': 15}),
+                Command.create({'value': 'percent', 'value_amount': 50, 'nb_days': 45}),
             ],
         })
 
@@ -69,18 +71,19 @@ class TestOverdueControl(AccountTestInvoicingCommon):
         return invoice
 
     def _new_sale_order(self, partner=None, term=False):
-        return self.env['sale.order'].create({
+        order = self.env['sale.order'].sudo().create({
             'partner_id': (partner or self.partner_a).id,
             'payment_term_id': term.id if term else False,
-            'order_line': [(0, 0, {'product_id': self.product_a.id, 'product_uom_qty': 1})],
+            'order_line': [Command.create({'product_id': self.product_a.id, 'product_uom_qty': 1})],
         })
+        return order.sudo(False)
 
     def test_global_block_regardless_of_new_payment_term(self):
         """Customer with overdue invoice is blocked even with Immediate or no payment term."""
         for term in (self.term_30_days, self.term_immediate, False):
             invoice = self._new_invoice(term=term)
             self.assertTrue(invoice.overdue_control_blocked)
-            with self.assertRaises(UserError):
+            with self.assertRaisesRegex(UserError, 'ask a credit authorizer'):
                 invoice.action_post()
 
     def test_due_today_is_not_blocked_and_due_yesterday_is_blocked(self):
@@ -177,7 +180,7 @@ class TestOverdueControl(AccountTestInvoicingCommon):
             'name': 'Regular Salesperson',
             'login': 'regular_salesperson_overdue',
             'email': 'sales@example.com',
-            'group_ids': [(6, 0, [self.env.ref('sales_team.group_sale_salesman').id])],
+            'group_ids': [Command.set([self.env.ref('sales_team.group_sale_salesman').id])],
         })
         with self.assertRaises(AccessError):
             self.partner_a.with_user(sales_user).write({
@@ -256,8 +259,22 @@ class TestOverdueControl(AccountTestInvoicingCommon):
     def test_sudo_does_not_silently_bypass_block(self):
         """Calling sudo().action_post() as a non-bypass user still enforces the block."""
         invoice = self._new_invoice()
-        with self.assertRaises(UserError):
+        with self.assertRaisesRegex(UserError, 'ask a credit authorizer'):
             invoice.sudo().action_post()
+
+    def test_non_authorizer_cannot_spoof_bypass_reason(self):
+        """A non-authorizer cannot pre-fill overdue_bypass_reason via write or create."""
+        order = self._new_sale_order()
+        invoice = self._new_invoice()
+        with self.assertRaises(AccessError):
+            order.write({'overdue_bypass_reason': 'Spoofed approval'})
+        with self.assertRaises(AccessError):
+            invoice.write({'overdue_bypass_reason': 'Spoofed approval'})
+        with self.assertRaises(AccessError):
+            self.env['sale.order'].create({
+                'partner_id': self.partner_a.id,
+                'overdue_bypass_reason': 'Spoofed on create',
+            })
 
     def test_reset_to_draft_clears_bypass_reason(self):
         """Resetting a bypassed invoice to draft clears the previous bypass authorization."""
@@ -317,8 +334,8 @@ class TestOverdueControl(AccountTestInvoicingCommon):
             }
             if 'date_maturity' in spec:
                 vals['date_maturity'] = spec['date_maturity']
-            move_lines.append((0, 0, vals))
-        move_lines.append((0, 0, {
+            move_lines.append(Command.create(vals))
+        move_lines.append(Command.create({
             'account_id': counterpart.id,
             'debit': max(-net_balance, 0.0),
             'credit': max(net_balance, 0.0),

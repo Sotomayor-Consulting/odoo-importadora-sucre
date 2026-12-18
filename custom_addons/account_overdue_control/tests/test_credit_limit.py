@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from odoo import fields
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
@@ -25,7 +25,7 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
         cls.env['ir.default'].sudo().set('res.partner', 'credit_limit', 250.0, company_id=cls.company.id)
         cls.customer = cls.env['res.partner'].create({'name': 'New Customer'})
 
-        user_vals = {'company_id': cls.company.id, 'company_ids': [(6, 0, cls.company.ids)]}
+        user_vals = {'company_id': cls.company.id, 'company_ids': [Command.set(cls.company.ids)]}
         cls.authorizer = new_test_user(
             cls.env, 'credit_authorizer',
             groups='base.group_partner_manager,account.group_account_invoice,'
@@ -51,7 +51,7 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
         # product_a: 1000 + 15% tax = 1150, above the 250 default.
         return self.env['sale.order'].create({
             'partner_id': (partner or self.customer).id,
-            'order_line': [(0, 0, {'product_id': self.product_a.id, 'product_uom_qty': 1})],
+            'order_line': [Command.create({'product_id': self.product_a.id, 'product_uom_qty': 1})],
         })
 
     def test_native_limit_semantics(self):
@@ -131,7 +131,7 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
         )
         old.invoice_payment_term_id = self.env['account.payment.term'].create({
             'name': '30 days',
-            'line_ids': [(0, 0, {'value': 'percent', 'value_amount': 100, 'nb_days': 30})],
+            'line_ids': [Command.create({'value': 'percent', 'value_amount': 100, 'nb_days': 30})],
         })
         old.with_context(skip_overdue_control=True).action_post()
         return old
@@ -230,7 +230,7 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
         with self.assertRaises(UserError):  # readable (Collections), but not created from an order
             direct.with_user(self.seller).action_post_sale_invoice()
         invoice = self._seller_invoice()
-        invoice.sudo().invoice_line_ids = [(0, 0, {'name': 'Extra', 'price_unit': 10.0})]
+        invoice.sudo().invoice_line_ids = [Command.create({'name': 'Extra', 'price_unit': 10.0})]
         with self.assertRaises(UserError):
             invoice.action_post_sale_invoice()
         with self.assertRaises(AccessError):
@@ -285,7 +285,7 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
         collector = new_test_user(
             self.env, 'credit_collector',
             groups='sales_team.group_sale_salesman,account_overdue_control.group_credit_collections',
-            company_id=self.company.id, company_ids=[(6, 0, self.company.ids)],
+            company_id=self.company.id, company_ids=[Command.set(self.company.ids)],
         )
         direct = self.init_invoice('out_invoice', partner=self.customer, amounts=[100.0], post=True)
         bill = self.init_invoice('in_invoice', partner=self.customer, amounts=[100.0], post=True)
@@ -314,7 +314,11 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
         self.assertEqual(payment.with_user(self.accountant).reconciled_invoice_ids, direct)
 
     def _request(self, record, **vals):
-        action = record.action_open_credit_request_wizard() if record._name != 'res.partner' else             self.env['account.credit.request.wizard']._get_action(record)
+        action = (
+            record.action_open_credit_request_wizard()
+            if record._name != 'res.partner'
+            else self.env['account.credit.request.wizard']._get_action(record)
+        )
         return self.env['account.credit.request.wizard'].with_user(self.seller).with_context(
             action['context'],
         ).create({'approver_id': self.authorizer.id, 'reason': 'New credit customer', **vals})
@@ -360,11 +364,11 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
     def test_authorizer_list_includes_implied_groups(self):
         role = self.env['res.groups'].create({
             'name': 'Credit Manager',
-            'implied_ids': [(4, self.env.ref('account_overdue_control.group_overdue_control_bypass').id)],
+            'implied_ids': [Command.link(self.env.ref('account_overdue_control.group_overdue_control_bypass').id)],
         })
         manager = new_test_user(
             self.env, 'credit_manager', groups='base.group_user',
-            company_id=self.company.id, company_ids=[(6, 0, self.company.ids)],
+            company_id=self.company.id, company_ids=[Command.set(self.company.ids)],
         )
         manager.group_ids += role
         Wizard = self.env['account.credit.request.wizard']
@@ -393,3 +397,101 @@ class TestCreditLimitControl(AccountTestInvoicingCommon):
         order.action_cancel()
         self.assertEqual(order.state, 'cancel')
         self.assertFalse(order.activity_ids)
+
+    def test_invoice_from_bypassed_order_is_not_blocked_by_credit_limit(self):
+        """An order over credit limit approved via bypass does not block its resulting invoice again."""
+        order = self._seller_order()
+        self.assertTrue(order.overdue_control_blocked)
+        action = order.with_user(self.authorizer).action_open_overdue_bypass_wizard()
+        self.env['account.overdue.bypass.wizard'].with_user(self.authorizer).with_context(
+            action['context'],
+        ).create({'reason': 'Approved over limit'}).action_confirm_bypass()
+        self.assertEqual(order.state, 'sale')
+
+        invoice = order._create_invoices().with_user(self.seller)
+        self.assertFalse(invoice.overdue_control_blocked)
+        invoice.action_post_sale_invoice()
+        self.assertEqual(invoice.state, 'posted')
+
+    def test_accountant_with_collections_keeps_full_accounting_access(self):
+        """Adding Collections / Invoice from SO to an accountant must not hide vendor bills or payments."""
+        self.accountant.group_ids += (
+            self.env.ref('account_overdue_control.group_credit_collections')
+            | self.env.ref('account_overdue_control.group_sale_invoice_from_order')
+        )
+        bill = self.init_invoice('in_invoice', partner=self.customer, amounts=[100.0], post=True)
+        supplier_payment = self.env['account.payment'].create({
+            'payment_type': 'outbound',
+            'partner_type': 'supplier',
+            'partner_id': self.customer.id,
+            'amount': 50.0,
+        })
+        self.assertEqual(
+            self.env['account.move'].with_user(self.accountant).search([('id', '=', bill.id)]),
+            bill,
+        )
+        self.assertEqual(
+            self.env['account.move.line'].with_user(self.accountant).search([('move_id', '=', bill.id)]),
+            bill.line_ids,
+        )
+        self.assertEqual(
+            self.env['account.payment'].with_user(self.accountant).search([('id', '=', supplier_payment.id)]),
+            supplier_payment,
+        )
+
+    def test_collections_does_not_read_non_receivable_lines_of_mixed_entry(self):
+        """In a manual journal entry, Collections reads only receivable lines, never counterpart lines."""
+        entry = self.env['account.move'].create({
+            'move_type': 'entry',
+            'journal_id': self.company_data['default_journal_misc'].id,
+            'line_ids': [
+                Command.create({
+                    'account_id': self.company_data['default_account_receivable'].id,
+                    'partner_id': self.customer.id,
+                    'debit': 200.0,
+                    'name': 'Opening receivable',
+                }),
+                Command.create({
+                    'account_id': self.company_data['default_account_revenue'].id,
+                    'credit': 200.0,
+                    'name': 'Confidential counterpart',
+                }),
+            ],
+        })
+        entry.action_post()
+        Move = self.env['account.move'].with_user(self.seller)
+        self.assertEqual(Move.search([('id', '=', entry.id)]), entry)
+        visible_lines = self.env['account.move.line'].with_user(self.seller).search([('move_id', '=', entry.id)])
+        self.assertEqual(len(visible_lines), 1)
+        self.assertEqual(visible_lines.account_type, 'asset_receivable')
+
+    def test_credit_conditions_request_not_closed_by_sudo_or_noop_write(self):
+        """Sudo writes and unchanged values must not falsely close a pending credit request."""
+        self._request(self.customer, credit_limit=3000.0).action_send_request()
+        self.assertTrue(self.customer.activity_ids)
+        self.customer.sudo().write({'credit_limit': 250.0})
+        self.assertTrue(self.customer.activity_ids)
+        self.customer.with_user(self.authorizer).write({'credit_limit': 250.0})
+        self.assertTrue(self.customer.activity_ids)
+        self.customer.with_user(self.authorizer).write({'credit_limit': 3000.0})
+        self.assertFalse(self.customer.activity_ids)
+
+    def test_non_authorizer_can_reassign_contact_parent(self):
+        """Moving a contact to a new parent carrying the new parent's credit limit is allowed."""
+        parent_a = self.env['res.partner'].create({'name': 'Parent A'})
+        parent_b = self.env['res.partner'].create({'name': 'Parent B'})
+        self._set_limit(parent_a, 500.0)
+        self._set_limit(parent_b, 1500.0)
+        contact = self.env['res.partner'].create({'name': 'Child Contact', 'parent_id': parent_a.id})
+        contact.with_user(self.accountant).write({'parent_id': parent_b.id, 'credit_limit': 1500.0})
+        self.assertEqual(contact.parent_id, parent_b)
+        self.assertEqual(contact.credit_limit, 1500.0)
+
+    def test_credit_request_wizard_validates_reason_and_negative_limit(self):
+        """Credit requests reject blank reasons and negative credit limits."""
+        wizard = self._request(self.customer, credit_limit=1000.0, reason='   ')
+        with self.assertRaises(UserError):
+            wizard.action_send_request()
+        wizard.write({'reason': 'Valid reason', 'credit_limit': -100.0})
+        with self.assertRaises(UserError):
+            wizard.action_send_request()
