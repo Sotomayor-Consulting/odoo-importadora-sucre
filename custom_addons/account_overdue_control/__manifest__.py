@@ -1,14 +1,22 @@
-# -*- coding: utf-8 -*-
 {
     'name': 'Overdue Invoice Control',
     'summary': 'Credit control on sales orders and customer invoices: overdue invoices and native '
                'credit limit block, credit authorizer approvals, invoicing from sales orders and read-only collections.',
-    'version': '19.0.4.5.0',
+    'version': '19.0.4.6.0',
     'author': 'Sotomayor Consulting International',
     'category': 'Accounting/Accounting',
     'license': 'LGPL-3',
-    # account_reports: Collections reads its reports (aged receivable, partner ledger).
-    'depends': ['account', 'account_reports', 'account_followup', 'sale', 'l10n_ec_edi'],
+    # account_reports & account_accountant: Collections reads its reports and fiscal years.
+    # account_edi & l10n_ec_edi: salespeople send SRI EDI and read invoice reimbursements.
+    'depends': [
+        'account',
+        'account_accountant',
+        'account_edi',
+        'account_followup',
+        'account_reports',
+        'l10n_ec_edi',
+        'sale',
+    ],
     'data': [
         'security/security.xml',
         'security/ir.model.access.csv',

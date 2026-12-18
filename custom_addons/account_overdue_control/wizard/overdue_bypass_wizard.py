@@ -40,13 +40,5 @@ class AccountOverdueBypassWizard(models.TransientModel):
         if not record:
             raise UserError(_("The target document no longer exists."))
 
-        record.write({
-            'overdue_bypass_reason': reason,
-            'overdue_bypass_user_id': self.env.user.id,
-            'overdue_bypass_date': fields.Datetime.now(),
-        })
-        if self.res_model == 'account.move':
-            record.action_post()
-        elif self.res_model == 'sale.order':
-            record.action_confirm()
+        record._apply_overdue_bypass(reason)
         return {'type': 'ir.actions.act_window_close'}

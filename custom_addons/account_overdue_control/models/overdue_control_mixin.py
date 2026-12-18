@@ -3,6 +3,8 @@ from odoo.exceptions import AccessError, UserError
 
 from ..const import AUTHORIZER_GROUP, COLLECTION_GROUPS
 
+BYPASS_FIELDS = {'overdue_bypass_reason', 'overdue_bypass_user_id', 'overdue_bypass_date'}
+
 
 class AccountOverdueControlMixin(models.AbstractModel):
     """Credit control shared by sales orders and customer invoices.
@@ -31,15 +33,39 @@ class AccountOverdueControlMixin(models.AbstractModel):
         """Documents still subject to the control (quotations, draft customer invoices)."""
         raise NotImplementedError()
 
+    def _overdue_control_confirm(self):
+        """Confirm or post the document (called by the bypass wizard)."""
+        raise NotImplementedError()
+
     def _overdue_control_texts(self):
         """Translated ``blocked`` and ``missing_reason`` errors (``%(lines)s``) and the ``done_state``
         reached when the document is confirmed/posted."""
         raise NotImplementedError()
 
     # ------------------------------------------------------------------
+    # Bypass field protection
+    # ------------------------------------------------------------------
+
+    def _check_bypass_field_write(self, vals):
+        if any(vals.get(fname) for fname in BYPASS_FIELDS):
+            if not self.env.su and not self.env.user.has_group(AUTHORIZER_GROUP):
+                raise AccessError(_("Only credit authorizers can set a credit bypass authorization."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            self._check_bypass_field_write(vals)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._check_bypass_field_write(vals)
+        return super().write(vals)
+
+    # ------------------------------------------------------------------
     # Status
     # ------------------------------------------------------------------
 
+    @api.depends_context('uid', 'company')
     def _compute_overdue_control(self):
         candidates = self._overdue_control_candidates()
         for doc in self - candidates:
@@ -61,15 +87,15 @@ class AccountOverdueControlMixin(models.AbstractModel):
         Partner = self.env['res.partner']
         overdue = Partner._get_overdue_control_status_batch(
             [(doc.partner_id._origin.commercial_partner_id, doc.company_id._origin) for doc in self],
-            # A draft invoice never counts against itself.
-            exclude_move_ids=self._origin.ids if self._name == 'account.move' else None,
         )
+        # Pair with ``self.sudo()`` (one shared prefetch set) so ``partner_credit_warning``
+        # is computed in batch rather than once per document.
         return {
             doc: Partner._merge_credit_limit_status(
                 overdue.get((doc.partner_id._origin.commercial_partner_id.id, doc.company_id._origin.id)),
-                doc.sudo().partner_credit_warning,
+                doc_sudo.partner_credit_warning,
             )
-            for doc in self
+            for doc, doc_sudo in zip(self, self.sudo())
         }
 
     def _get_overdue_control_status(self):
@@ -114,6 +140,15 @@ class AccountOverdueControlMixin(models.AbstractModel):
             },
         }
 
+    def _apply_overdue_bypass(self, reason):
+        self.ensure_one()
+        self.write({
+            'overdue_bypass_reason': reason,
+            'overdue_bypass_user_id': self.env.user.id,
+            'overdue_bypass_date': fields.Datetime.now(),
+        })
+        return self._overdue_control_confirm()
+
     # ------------------------------------------------------------------
     # Enforcement (called around action_confirm / _post)
     # ------------------------------------------------------------------
@@ -132,13 +167,15 @@ class AccountOverdueControlMixin(models.AbstractModel):
         missing = [(doc, st) for doc, st in blocked if not (doc.overdue_bypass_reason or '').strip()]
         if missing:
             raise UserError(texts['missing_reason'] % {'lines': self._overdue_control_lines(missing)})
-        now = fields.Datetime.now()
+        to_stamp = self.browse()
         for doc, _status in blocked:
             if not (doc.overdue_bypass_user_id and doc.overdue_bypass_date):
-                doc.write({
-                    'overdue_bypass_user_id': doc.overdue_bypass_user_id.id or self.env.uid,
-                    'overdue_bypass_date': doc.overdue_bypass_date or now,
-                })
+                to_stamp |= doc
+        if to_stamp:
+            to_stamp.write({
+                'overdue_bypass_user_id': self.env.uid,
+                'overdue_bypass_date': fields.Datetime.now(),
+            })
         return blocked
 
     @api.model

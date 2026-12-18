@@ -4,11 +4,11 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 from odoo.fields import Domain
-from odoo.tools import float_round
 
 from ..const import AUTHORIZER_GROUP, COLLECTION_GROUPS
 
 CREDIT_CONDITION_FIELDS = {'credit_limit', 'property_payment_term_id'}
+EXEMPTION_FIELDS = {'overdue_control_exempt', 'overdue_control_exempt_reason'}
 
 
 class ResPartner(models.Model):
@@ -64,51 +64,49 @@ class ResPartner(models.Model):
     def _compute_can_edit_credit_limit(self):
         self.can_edit_credit_limit = self._can_manage_credit_limit()
 
-    def _get_protected_field_groups(self, fnames=None):
-        """``(fields, error)`` the current user may not change: they may only keep the value in force
-        or receive the parent's value (commercial fields synced to contacts)."""
-        groups = []
-        if not self._can_manage_credit_limit():
-            groups.append((('credit_limit', 'property_payment_term_id'), _(
+    @api.model
+    def _values_equal(self, fname, current_val, new_val):
+        if fname == 'credit_limit':
+            return self.env.company.currency_id.is_zero((current_val or 0.0) - (new_val or 0.0))
+        if fname == 'overdue_control_exempt':
+            return bool(current_val) == bool(new_val)
+        cur_id = current_val.id if isinstance(current_val, models.BaseModel) else current_val
+        new_id = new_val.id if isinstance(new_val, models.BaseModel) else new_val
+        return (cur_id or False) == (new_id or False)
+
+    @api.model
+    def _check_protected_fields(self, vals, current, parent):
+        """Non-authorized users may only keep the value in force or inherit the parent's value."""
+        checks = []
+        if not self._can_manage_credit_limit() and (CREDIT_CONDITION_FIELDS & vals.keys()):
+            checks.append((CREDIT_CONDITION_FIELDS, _(
                 "Only credit authorizers can modify customer credit limits and payment terms."
             )))
-        if not self._can_manage_overdue_exemption():
-            groups.append((('overdue_control_exempt', 'overdue_control_exempt_reason'), _(
+        if not self._can_manage_overdue_exemption() and (EXEMPTION_FIELDS & vals.keys()):
+            checks.append((EXEMPTION_FIELDS, _(
                 "Only accounting managers or users allowed to bypass overdue control "
                 "can manage customer overdue exemptions."
             )))
-        return [g for g in groups if fnames is None or any(f in fnames for f in g[0])]
-
-    @api.model
-    def _normalize_protected_value(self, fname, value):
-        ftype = self._fields[fname].type
-        if ftype == 'float':
-            return float_round(value or 0.0, precision_digits=2)
-        if ftype == 'boolean':
-            return bool(value)
-        return (value.id if isinstance(value, models.BaseModel) else value) or False
-
-    @api.model
-    def _check_protected_fields(self, groups, vals, current, parent):
-        """:param current: record (or dict) holding the values in force"""
+        if not checks:
+            return
         sources = [current] + ([parent.sudo().commercial_partner_id] if parent else [])
-        for fnames, error in groups:
-            for fname in fnames:
-                if fname not in vals:
-                    continue
-                new = self._normalize_protected_value(fname, vals[fname])
-                if all(self._normalize_protected_value(fname, source[fname]) != new for source in sources):
+        for fnames, error in checks:
+            for fname in fnames & vals.keys():
+                if not any(self._values_equal(fname, source[fname], vals[fname]) for source in sources):
                     raise AccessError(error)
 
     @api.model_create_multi
     def create(self, vals_list):
-        if groups := self._get_protected_field_groups():
+        protected = CREDIT_CONDITION_FIELDS | EXEMPTION_FIELDS
+        if any(protected & vals.keys() for vals in vals_list) and (
+            not self._can_manage_credit_limit() or not self._can_manage_overdue_exemption()
+        ):
             fallback = {
                 fname: self._fields[fname].get_company_dependent_fallback(self)
-                for fnames, _error in groups for fname in fnames
+                for fname in protected
             }
             for vals in vals_list:
-                self._check_protected_fields(groups, vals, fallback, self.browse(vals.get('parent_id')))
+                self._check_protected_fields(vals, fallback, self.browse(vals.get('parent_id')))
         return super().create(vals_list)
 
     @api.onchange('overdue_control_exempt')
@@ -119,16 +117,36 @@ class ResPartner(models.Model):
     def write(self, vals):
         if vals.get('overdue_control_exempt') is False and 'overdue_control_exempt_reason' not in vals:
             vals = dict(vals, overdue_control_exempt_reason=False)
-        if groups := self._get_protected_field_groups(vals):
+        if (CREDIT_CONDITION_FIELDS | EXEMPTION_FIELDS) & vals.keys() and (
+            not self._can_manage_credit_limit() or not self._can_manage_overdue_exemption()
+        ):
             for partner in self.sudo():
-                self._check_protected_fields(groups, vals, partner, partner.parent_id)
+                parent = self.browse(vals['parent_id']) if 'parent_id' in vals else partner.parent_id
+                self._check_protected_fields(vals, partner, parent)
+
+        track_conditions = (
+            bool(CREDIT_CONDITION_FIELDS & vals.keys())
+            and not self.env.su
+            and self.env.user.has_group(AUTHORIZER_GROUP)
+        )
+        before = {
+            p.id: (p.credit_limit, p.property_payment_term_id.id)
+            for p in self
+        } if track_conditions else {}
+
         res = super().write(vals)
-        if CREDIT_CONDITION_FIELDS & vals.keys() and self._can_manage_credit_limit():
-            # The authorizer applied new credit conditions: the pending request is answered
-            # (the old and new values are in the chatter tracking).
-            self.env['account.credit.request.wizard']._close_pending_requests(
-                self.commercial_partner_id, _("Credit conditions updated."),
-            )
+
+        if track_conditions:
+            changed = self.filtered(lambda p: (
+                not self._values_equal('credit_limit', before[p.id][0], p.credit_limit)
+                or before[p.id][1] != p.property_payment_term_id.id
+            ))
+            if changed:
+                # The authorizer applied new credit conditions: the pending request is answered
+                # (the old and new values are in the chatter tracking).
+                self.env['account.credit.request.wizard']._close_pending_requests(
+                    changed.commercial_partner_id, _("Credit conditions updated."),
+                )
         return res
 
     def _empty_overdue_status(self):
@@ -150,7 +168,7 @@ class ResPartner(models.Model):
         return dict(status, blocked=True, message=message)
 
     @api.model
-    def _get_overdue_control_status_batch(self, partner_company_pairs, exclude_move_ids=None):
+    def _get_overdue_control_status_batch(self, partner_company_pairs):
         """Evaluate overdue control status in batch for ``(partner, company)`` pairs.
 
         Overdue balances are computed from open receivable journal items
@@ -172,7 +190,6 @@ class ResPartner(models.Model):
                      'has_entries': bool, 'message': str}``.
         """
         results = {}
-        exclude_ids = set(exclude_move_ids or ())
         partners_by_company = defaultdict(set)
 
         for partner, company in partner_company_pairs:
@@ -239,8 +256,6 @@ class ResPartner(models.Model):
                 type_domain = invoice_domain
 
             domain = base_domain & overdue_date_domain & type_domain
-            if exclude_ids:
-                domain &= Domain('move_id', 'not in', list(exclude_ids))
 
             overdue_lines = MoveLine.search_fetch(domain, ['move_id', 'partner_id', 'amount_residual'])
             if not overdue_lines:
@@ -267,7 +282,7 @@ class ResPartner(models.Model):
             tolerance = max(company.overdue_tolerance or 0.0, 0.0)
             # name, not display_name: the order form's show_address context would add address and ID.
             partner_names = {
-                p.id: p.name
+                p.id: p.name or p.display_name
                 for p in self.sudo().browse(list(all_lines_by_partner.keys()))
             }
 

@@ -17,16 +17,16 @@
                         <div>This quotation cannot be confirmed until the customer's debt is settled or a credit authorizer approves it.</div>
                     </div>
                     <button name="action_view_overdue_invoices" type="object" string="View overdue invoices"
-                            class="btn btn-link" invisible="not overdue_control_can_view_invoices"/>
+                            class="btn btn-link btn-sm" invisible="not overdue_control_can_view_invoices"/>
                     <button name="action_open_credit_request_wizard" type="object" string="Request unblock"
-                            class="btn btn-secondary" groups="!account_overdue_control.group_overdue_control_bypass"/>
+                            class="btn btn-secondary btn-sm" groups="!account_overdue_control.group_overdue_control_bypass"/>
                     <button name="action_open_overdue_bypass_wizard" type="object" string="Bypass block"
-                            class="btn btn-secondary" groups="account_overdue_control.group_overdue_control_bypass"/>
+                            class="btn btn-secondary btn-sm" groups="account_overdue_control.group_overdue_control_bypass"/>
                 </div>
             </xpath>
             <!-- Payment terms come from the customer; only credit authorizers may change them. -->
             <field name="payment_term_id" position="attributes">
-                <attribute name="readonly">not can_edit_payment_term</attribute>
+                <attribute name="readonly">locked or state == 'cancel' or not can_edit_payment_term</attribute>
             </field>
             <xpath expr="//page[@name='other_information']" position="inside">
                 <group string="Overdue Control Bypass" name="overdue_bypass_info" invisible="not overdue_bypass_reason">

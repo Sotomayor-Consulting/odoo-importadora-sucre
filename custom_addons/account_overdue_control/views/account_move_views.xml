@@ -14,7 +14,7 @@
                     <button name="action_open_credit_request_wizard" type="object" string="Request unblock"
                             class="btn btn-secondary btn-sm" groups="!account_overdue_control.group_overdue_control_bypass"/>
                     <button name="action_open_overdue_bypass_wizard" type="object" string="Bypass block"
-                            class="btn btn-secondary" groups="account_overdue_control.group_overdue_control_bypass"/>
+                            class="btn btn-secondary btn-sm" groups="account_overdue_control.group_overdue_control_bypass"/>
                 </div>
             </xpath>
             <!-- Salespeople without Invoicing rights: post invoices created from sales orders. -->
@@ -29,7 +29,7 @@
                 <attribute name="readonly">state in ['cancel', 'posted'] or (move_type in ('out_invoice', 'out_refund', 'out_receipt') and not can_edit_payment_term)</attribute>
             </field>
             <xpath expr="//div[@name='due_date']/field[@name='invoice_date_due']" position="attributes">
-                <attribute name="readonly">move_type in ('out_invoice', 'out_refund', 'out_receipt') and not can_edit_payment_term</attribute>
+                <attribute name="readonly">state in ['cancel', 'posted'] or (move_type in ('out_invoice', 'out_refund', 'out_receipt') and not can_edit_payment_term)</attribute>
             </xpath>
             <xpath expr="//page[@id='other_tab']" position="inside">
                 <group string="Overdue Control Bypass" name="overdue_bypass_info" invisible="not overdue_bypass_reason">

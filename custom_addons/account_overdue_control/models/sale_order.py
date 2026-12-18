@@ -13,6 +13,9 @@ class SaleOrder(models.Model):
     def _overdue_control_candidates(self):
         return self.filtered(lambda o: o.state in ('draft', 'sent') and o.partner_id)
 
+    def _overdue_control_confirm(self):
+        return self.action_confirm()
+
     def _overdue_control_texts(self):
         return {
             'blocked': _(

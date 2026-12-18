@@ -8,12 +8,18 @@ class AccountMove(models.Model):
     _name = 'account.move'
     _inherit = ['account.move', 'account.overdue.control.mixin']
 
-    @api.depends('partner_id', 'company_id', 'move_type', 'state', 'tax_totals')
+    @api.depends(
+        'partner_id', 'company_id', 'move_type', 'state', 'tax_totals',
+        'invoice_line_ids.sale_line_ids', 'invoice_line_ids.display_type',
+    )
     def _compute_overdue_control(self):
         return super()._compute_overdue_control()
 
     def _overdue_control_candidates(self):
         return self.filtered(lambda m: m.move_type == 'out_invoice' and m.state == 'draft' and m.partner_id)
+
+    def _overdue_control_confirm(self):
+        return self.action_post()
 
     def _overdue_control_texts(self):
         return {
@@ -33,12 +39,17 @@ class AccountMove(models.Model):
 
     def _get_credit_control_statuses(self):
         """Invoices of confirmed sales orders skip the overdue check: the order was the control point
-        and the goods may already be delivered. The native credit limit still applies."""
+        and the goods may already be delivered. The native credit limit still applies unless every
+        source sales order was already approved with a credit bypass."""
         order_invoices = self.filtered(lambda m: m._is_sale_order_invoice())
         statuses = super(AccountMove, self - order_invoices)._get_credit_control_statuses()
         Partner = self.env['res.partner']
-        for move in order_invoices:
-            statuses[move] = Partner._merge_credit_limit_status(None, move.sudo().partner_credit_warning)
+        for move, move_sudo in zip(order_invoices, order_invoices.sudo()):
+            source_orders = move_sudo.invoice_line_ids.sale_line_ids.order_id
+            if source_orders and all(order.overdue_bypass_reason for order in source_orders):
+                statuses[move] = Partner._empty_overdue_status()
+            else:
+                statuses[move] = Partner._merge_credit_limit_status(None, move_sudo.partner_credit_warning)
         return statuses
 
     def button_draft(self):

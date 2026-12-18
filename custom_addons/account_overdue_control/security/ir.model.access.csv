@@ -1,6 +1,8 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_account_overdue_bypass_wizard_bypass,account.overdue.bypass.wizard.bypass,model_account_overdue_bypass_wizard,group_overdue_control_bypass,1,1,1,1
-access_account_credit_request_wizard_user,account.credit.request.wizard.user,model_account_credit_request_wizard,base.group_user,1,1,1,0
+access_account_credit_request_wizard_sale,account.credit.request.wizard.sale,model_account_credit_request_wizard,sales_team.group_sale_salesman,1,1,1,1
+access_account_credit_request_wizard_invoice,account.credit.request.wizard.invoice,model_account_credit_request_wizard,account.group_account_invoice,1,1,1,1
+access_account_credit_request_wizard_collections,account.credit.request.wizard.collections,model_account_credit_request_wizard,group_credit_collections,1,1,1,1
 access_account_move_credit_collections,account.move.credit.collections,account.model_account_move,group_credit_collections,1,0,0,0
 access_account_move_line_credit_collections,account.move.line.credit.collections,account.model_account_move_line,group_credit_collections,1,0,0,0
 access_account_payment_credit_collections,account.payment.credit.collections,account.model_account_payment,group_credit_collections,1,0,0,0

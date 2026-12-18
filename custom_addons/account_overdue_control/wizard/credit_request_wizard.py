@@ -67,8 +67,22 @@ class AccountCreditRequestWizard(models.TransientModel):
         """Open request activities on ``records`` (contacts, or sales orders / invoices of one model)."""
         if not records:
             return self.env['mail.activity']
-        request_type = self.env.ref(CREDIT_REQUEST_ACTIVITY)
-        return records.sudo().activity_ids.filtered(lambda a: a.activity_type_id == request_type)
+        request_type = self.env.ref(CREDIT_REQUEST_ACTIVITY, raise_if_not_found=False)
+        if not request_type:
+            return self.env['mail.activity']
+        return self.env['mail.activity'].sudo().search([
+            ('res_model', '=', records._name),
+            ('res_id', 'in', records.ids),
+            ('activity_type_id', '=', request_type.id),
+        ])
+
+    @api.model
+    def _ensure_request_activity_type(self):
+        if not self.env.ref(CREDIT_REQUEST_ACTIVITY, raise_if_not_found=False):
+            raise UserError(_(
+                "The 'Credit Request' activity type is missing. "
+                "Upgrade the 'Overdue Invoice Control' module to recreate it."
+            ))
 
     @api.model
     def _close_pending_requests(self, records, feedback):
@@ -103,8 +117,11 @@ class AccountCreditRequestWizard(models.TransientModel):
             vals.update(res_model='res.partner', res_id=ctx.get('active_id'))
         if not (vals.get('res_model') and vals.get('res_id')):
             return vals
-        record = self.env[vals['res_model']].browse(vals['res_id'])
+        record = self.env[vals['res_model']].browse(vals['res_id']).exists()
+        if not record:
+            raise UserError(_("The target document no longer exists."))
         record.check_access('read')
+        self._ensure_request_activity_type()
         if vals['res_model'] == 'res.partner':
             self._check_no_pending_request(record.commercial_partner_id)
             partner = record.commercial_partner_id.sudo()
@@ -129,10 +146,16 @@ class AccountCreditRequestWizard(models.TransientModel):
         if not record:
             raise UserError(_("The target document no longer exists."))
         record.check_access('read')
+        self._ensure_request_activity_type()
         if not self.approver_id.has_group(AUTHORIZER_GROUP):  # the field domain is only a UI filter
             raise UserError(_("%(user)s is not a credit authorizer.", user=self.approver_id.name))
+        reason = (self.reason or '').strip()
+        if not reason:
+            raise UserError(_("Please enter a valid reason for the credit request."))
         details = []
         if self.res_model == 'res.partner':
+            if self.credit_limit < 0:
+                raise UserError(_("The requested credit limit cannot be negative."))
             record = record.commercial_partner_id
             self._check_no_pending_request(record)
             partner = record.sudo()
@@ -155,7 +178,7 @@ class AccountCreditRequestWizard(models.TransientModel):
         else:
             self._check_blocked(record)
             details.append(_("Block: %(message)s", message=record.overdue_control_message))
-        details.append(_("Reason: %(reason)s", reason=self.reason.strip()))
+        details.append(_("Reason: %(reason)s", reason=reason))
         # Activities need write access on the document; salespeople only read invoices.
         record.sudo().activity_schedule(
             CREDIT_REQUEST_ACTIVITY,
