@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Collections menu in the Sales app: read-only receivables and native collection reports. -->
+    <menuitem id="menu_credit_collections" name="Collections" parent="sale.sale_menu_root"
+              sequence="35" groups="group_credit_collections"/>
+    <menuitem id="menu_credit_collections_invoices" name="Customer Invoices" parent="menu_credit_collections"
+              action="account.action_move_out_invoice_type" sequence="10"/>
+    <menuitem id="menu_credit_collections_payments" name="Customer Payments" parent="menu_credit_collections"
+              action="account.action_account_payments" sequence="20"/>
+    <menuitem id="menu_credit_collections_aged_receivable" name="Aged Receivable" parent="menu_credit_collections"
+              action="account_reports.action_account_report_ar" sequence="30"/>
+    <menuitem id="menu_credit_collections_partner_ledger" name="Partner Ledger" parent="menu_credit_collections"
+              action="account_reports.action_account_report_partner_ledger" sequence="40"/>
+</odoo>

@@ -1,6 +1,8 @@
 from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
 
+from ..const import AUTHORIZER_GROUP
+
 
 class AccountOverdueBypassWizard(models.TransientModel):
     _name = 'account.overdue.bypass.wizard'
@@ -27,24 +29,16 @@ class AccountOverdueBypassWizard(models.TransientModel):
 
     def action_confirm_bypass(self):
         self.ensure_one()
-        if not self.env.user.has_group('account_overdue_control.group_overdue_control_bypass'):
-            raise AccessError(_("You are not authorized to bypass the overdue invoices block."))
+        if not self.env.user.has_group(AUTHORIZER_GROUP):
+            raise AccessError(_("You are not authorized to bypass the credit block."))
 
         reason = (self.reason or '').strip()
         if not reason:
-            raise UserError(_("Please enter a valid reason to bypass the overdue invoices block."))
+            raise UserError(_("Please enter a valid reason to bypass the credit block."))
 
         record = self.env[self.res_model].browse(self.res_id).exists()
         if not record:
             raise UserError(_("The target document no longer exists."))
 
-        record.write({
-            'overdue_bypass_reason': reason,
-            'overdue_bypass_user_id': self.env.user.id,
-            'overdue_bypass_date': fields.Datetime.now(),
-        })
-        if self.res_model == 'account.move':
-            record.action_post()
-        elif self.res_model == 'sale.order':
-            record.action_confirm()
+        record._apply_overdue_bypass(reason)
         return {'type': 'ir.actions.act_window_close'}

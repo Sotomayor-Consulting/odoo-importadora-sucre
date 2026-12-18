@@ -5,6 +5,15 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="account.view_partner_property_form"/>
         <field name="arch" type="xml">
+            <field name="use_partner_credit_limit" position="attributes">
+                <attribute name="readonly">not can_edit_credit_limit</attribute>
+            </field>
+            <field name="credit_limit" position="attributes">
+                <attribute name="readonly">not can_edit_credit_limit</attribute>
+            </field>
+            <field name="property_payment_term_id" position="attributes">
+                <attribute name="readonly">not can_edit_credit_limit</attribute>
+            </field>
             <xpath expr="//group[@name='credit_limits']" position="after">
                 <group string="Overdue Invoices Control" name="overdue_control"
                        groups="account.group_account_manager,account_overdue_control.group_overdue_control_bypass">
@@ -15,6 +24,18 @@
                            placeholder="Reason for exempting this customer..."/>
                 </group>
             </xpath>
+        </field>
+    </record>
+
+    <!-- Collections group: "Due" stat button (follow-up report) on the contact. -->
+    <record id="view_partner_followup_credit_collections" model="ir.ui.view">
+        <field name="name">res.partner.followup.credit.collections</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="account_followup.res_partner_view_form"/>
+        <field name="arch" type="xml">
+            <button name="open_follow_up_report" position="attributes">
+                <attribute name="groups">account.group_account_basic,account.group_account_readonly,account_overdue_control.group_credit_collections</attribute>
+            </button>
         </field>
     </record>
 </odoo>
