@@ -771,3 +771,31 @@ msgstr "Descartar"
 #: code:addons/account_overdue_control/models/overdue_control_mixin.py:0
 msgid "Credit block bypassed: %(message)s Reason: %(reason)s"
 msgstr "Bloqueo de crédito omitido: %(message)s Motivo: %(reason)s"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/overdue_control_mixin.py:0
+msgid "Only credit authorizers can set a credit bypass authorization."
+msgstr "Solo los autorizadores de crédito pueden establecer una autorización de omisión de bloqueo."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Please enter a valid reason for the credit request."
+msgstr "Por favor, ingrese un motivo válido para la solicitud de crédito."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "The requested credit limit cannot be negative."
+msgstr "El cupo de crédito solicitado no puede ser negativo."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid ""
+"The 'Credit Request' activity type is missing. Upgrade the 'Overdue Invoice "
+"Control' module to recreate it."
+msgstr ""
+"Falta el tipo de actividad 'Solicitud de crédito'. Actualice el módulo "
+"'Overdue Invoice Control' para volver a crearlo."
