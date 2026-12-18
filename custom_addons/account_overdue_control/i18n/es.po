@@ -37,15 +37,6 @@ msgstr ""
 
 #. module: account_overdue_control
 #: model_terms:ir.ui.view,arch_db:account_overdue_control.view_order_form_overdue_control
-msgid ""
-"<span> This document will remain as a quotation until overdue invoices are\n"
-"                        settled or authorized.</span>"
-msgstr ""
-"<span> Este documento permanecerá como cotización hasta que se paguen las\n"
-"                        facturas vencidas o se autorice su omisión.</span>"
-
-#. module: account_overdue_control
-#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_order_form_overdue_control
 msgid "<strong class=\"text text-danger d-block\">Quotation blocked</strong>"
 msgstr "<strong class=\"text text-danger d-block\">Cotización bloqueada</strong>"
 
@@ -58,12 +49,12 @@ msgstr "<strong>Facturación bloqueada:</strong>"
 #. odoo-python
 #: code:addons/account_overdue_control/models/sale_order.py:0
 msgid ""
-"A bypass reason is required to confirm the following sales orders for customers with overdue invoices:\n"
+"A bypass reason is required to confirm the following sales orders for customers blocked by credit control:\n"
 "%(lines)s\n"
 "\n"
 "Use the 'Bypass block' button on the quotation to enter the authorization reason."
 msgstr ""
-"Se requiere un motivo de omisión para confirmar las siguientes órdenes de venta de clientes con facturas vencidas:\n"
+"Se requiere un motivo de omisión para confirmar las siguientes órdenes de venta de clientes bloqueados por control de crédito:\n"
 "%(lines)s\n"
 "\n"
 "Use el botón 'Omitir bloqueo' en la cotización para ingresar el motivo de autorización."
@@ -72,12 +63,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/account_overdue_control/models/account_move.py:0
 msgid ""
-"A bypass reason is required to post the following invoices for customers with overdue invoices:\n"
+"A bypass reason is required to post the following invoices for customers blocked by credit control:\n"
 "%(lines)s\n"
 "\n"
 "Use the 'Bypass block' button on the invoice to enter the authorization reason."
 msgstr ""
-"Se requiere un motivo de omisión para publicar las siguientes facturas de clientes con facturas vencidas:\n"
+"Se requiere un motivo de omisión para publicar las siguientes facturas de clientes bloqueados por control de crédito:\n"
 "%(lines)s\n"
 "\n"
 "Use el botón 'Omitir bloqueo' en la factura para ingresar el motivo de autorización."
@@ -121,8 +112,8 @@ msgstr "Bloqueado por facturas vencidas"
 #: code:addons/account_overdue_control/models/account_move.py:0
 #: code:addons/account_overdue_control/models/sale_order.py:0
 #: model_terms:ir.ui.view,arch_db:account_overdue_control.view_overdue_bypass_wizard_form
-msgid "Bypass Overdue Invoices Block"
-msgstr "Omitir bloqueo por facturas vencidas"
+msgid "Bypass Credit Block"
+msgstr "Omitir bloqueo de crédito"
 
 #. module: account_overdue_control
 #: model:ir.model.fields,field_description:account_overdue_control.field_account_overdue_bypass_wizard__reason
@@ -137,13 +128,9 @@ msgstr "Omitir bloqueo"
 
 #. module: account_overdue_control
 #: model:res.groups,name:account_overdue_control.group_overdue_control_bypass
-msgid "Bypass overdue invoices block"
-msgstr "Omitir bloqueo por facturas vencidas"
-
-#. module: account_overdue_control
-#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_overdue_bypass_wizard_form
-msgid "Cancel"
-msgstr "Cancelar"
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__approver_id
+msgid "Credit Authorizer"
+msgstr "Autorizador de crédito"
 
 #. module: account_overdue_control
 #: model:ir.model,name:account_overdue_control.model_res_company
@@ -157,26 +144,31 @@ msgstr "Ajustes de configuración"
 
 #. module: account_overdue_control
 #: model:ir.model,name:account_overdue_control.model_res_partner
+#: model:ir.model.fields.selection,name:account_overdue_control.selection__account_credit_request_wizard__res_model__res_partner
 msgid "Contact"
 msgstr "Contacto"
 
 #. module: account_overdue_control
 #: model:ir.model.fields,field_description:account_overdue_control.field_account_overdue_bypass_wizard__partner_id
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__partner_id
 msgid "Customer"
 msgstr "Cliente"
 
 #. module: account_overdue_control
 #: model:ir.model.fields.selection,name:account_overdue_control.selection__account_overdue_bypass_wizard__res_model__account_move
+#: model:ir.model.fields.selection,name:account_overdue_control.selection__account_credit_request_wizard__res_model__account_move
 msgid "Customer Invoice"
 msgstr "Factura de cliente"
 
 #. module: account_overdue_control
 #: model:ir.model.fields,field_description:account_overdue_control.field_account_overdue_bypass_wizard__res_id
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__res_id
 msgid "Document ID"
 msgstr "ID del documento"
 
 #. module: account_overdue_control
 #: model:ir.model.fields,field_description:account_overdue_control.field_account_overdue_bypass_wizard__res_model
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__res_model
 msgid "Document Model"
 msgstr "Modelo del documento"
 
@@ -200,8 +192,8 @@ msgstr "Motivo de exención"
 
 #. module: account_overdue_control
 #: model_terms:ir.ui.view,arch_db:account_overdue_control.view_overdue_bypass_wizard_form
-msgid "Explain the authorization reason to bypass the overdue block..."
-msgstr "Indique el motivo de autorización para omitir el bloqueo por mora..."
+msgid "Explain the authorization reason to bypass the credit block..."
+msgstr "Indique el motivo de autorización para omitir el bloqueo de crédito..."
 
 #. module: account_overdue_control
 #: model:ir.model.fields,help:account_overdue_control.field_res_partner__overdue_control_exempt
@@ -277,16 +269,6 @@ msgstr ""
 "Fecha de corte opcional. Las facturas impagas o asientos importados contra "
 "cuentas por cobrar cuya fecha de vencimiento (o fecha contable si no tiene "
 "vencimiento) sea anterior a esta fecha quedarán excluidos del bloqueo."
-
-#. module: account_overdue_control
-#. odoo-python
-#: code:addons/account_overdue_control/models/sale_order.py:0
-msgid ""
-"Order confirmed by %(user)s bypassing the overdue invoices block. "
-"%(message)s Reason: %(reason)s"
-msgstr ""
-"Orden confirmada por %(user)s omitiendo el bloqueo por facturas vencidas. "
-"%(message)s Motivo: %(reason)s"
 
 #. module: account_overdue_control
 #: model:ir.model.fields,field_description:account_overdue_control.field_account_bank_statement_line__overdue_bypass_user_id
@@ -382,9 +364,8 @@ msgstr "Los días de gracia por vencimiento deben ser mayores o iguales a 0."
 #. module: account_overdue_control
 #. odoo-python
 #: code:addons/account_overdue_control/wizard/overdue_bypass_wizard.py:0
-msgid "Please enter a valid reason to bypass the overdue invoices block."
-msgstr ""
-"Ingrese un motivo válido para omitir el bloqueo por facturas vencidas."
+msgid "Please enter a valid reason to bypass the credit block."
+msgstr "Ingrese un motivo válido para omitir el bloqueo de crédito."
 
 #. module: account_overdue_control
 #. odoo-python
@@ -395,16 +376,6 @@ msgid ""
 msgstr ""
 "Debe indicar un motivo para eximir a %(partner)s del control de facturas "
 "vencidas."
-
-#. module: account_overdue_control
-#. odoo-python
-#: code:addons/account_overdue_control/models/account_move.py:0
-msgid ""
-"Posted by %(user)s bypassing the overdue invoices block. %(message)s "
-"Reason: %(reason)s"
-msgstr ""
-"Publicada por %(user)s omitiendo el bloqueo por facturas vencidas. "
-"%(message)s Motivo: %(reason)s"
 
 #. module: account_overdue_control
 #: model:ir.model.fields,help:account_overdue_control.field_res_partner__overdue_control_exempt_reason
@@ -424,6 +395,7 @@ msgstr "Motivo por el cual se exime a este cliente..."
 #. module: account_overdue_control
 #: model:ir.model,name:account_overdue_control.model_sale_order
 #: model:ir.model.fields.selection,name:account_overdue_control.selection__account_overdue_bypass_wizard__res_model__sale_order
+#: model:ir.model.fields.selection,name:account_overdue_control.selection__account_credit_request_wizard__res_model__sale_order
 msgid "Sales Order"
 msgstr "Orden de venta"
 
@@ -431,47 +403,36 @@ msgstr "Orden de venta"
 #. odoo-python
 #: code:addons/account_overdue_control/models/account_move.py:0
 msgid ""
-"The following invoices cannot be posted because the customer has overdue invoices past their payment term due dates:\n"
+"The following invoices cannot be posted because the customer has overdue invoices or has exceeded their credit limit:\n"
 "%(lines)s\n"
 "\n"
-"Register the pending payments, exempt the customer with a reason, or ask an authorized user to bypass the block with a reason."
+"Register the pending payments, or ask a credit authorizer to bypass the block with a reason."
 msgstr ""
-"Las siguientes facturas no se pueden publicar porque el cliente tiene facturas vencidas que superaron los días de sus términos de pago:\n"
+"Las siguientes facturas no se pueden publicar porque el cliente tiene facturas vencidas o excedió su cupo de crédito:\n"
 "%(lines)s\n"
 "\n"
-"Registre los pagos pendientes, marque al cliente como exento indicando el motivo o solicite a un usuario autorizado que omita el bloqueo ingresando un motivo."
+"Registre los pagos pendientes o solicite a un autorizador de crédito que omita el bloqueo ingresando un motivo."
 
 #. module: account_overdue_control
 #. odoo-python
 #: code:addons/account_overdue_control/models/sale_order.py:0
 msgid ""
-"The following sales orders cannot be confirmed and must remain as quotations because the customer has overdue invoices past their payment term due dates:\n"
+"The following sales orders cannot be confirmed and must remain as quotations because the customer has overdue invoices or has exceeded their credit limit:\n"
 "%(lines)s\n"
 "\n"
-"Register the pending payments, exempt the customer with a reason, or ask an authorized user to bypass the block with a reason."
+"Register the pending payments, or ask a credit authorizer to bypass the block with a reason."
 msgstr ""
-"Las siguientes órdenes de venta no se pueden confirmar y permanecerán como cotizaciones porque el cliente tiene facturas vencidas que superaron los días de sus términos de pago:\n"
+"Las siguientes órdenes de venta no se pueden confirmar y permanecerán como cotizaciones porque el cliente tiene facturas vencidas o excedió su cupo de crédito:\n"
 "%(lines)s\n"
 "\n"
-"Registre los pagos pendientes, marque al cliente como exento indicando el motivo o solicite a un usuario autorizado que omita el bloqueo ingresando un motivo."
+"Registre los pagos pendientes o solicite a un autorizador de crédito que omita el bloqueo ingresando un motivo."
 
 #. module: account_overdue_control
 #. odoo-python
 #: code:addons/account_overdue_control/wizard/overdue_bypass_wizard.py:0
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
 msgid "The target document no longer exists."
 msgstr "El documento destino ya no existe."
-
-#. module: account_overdue_control
-#. odoo-python
-#: code:addons/account_overdue_control/models/account_move.py:0
-msgid "This invoice is not currently blocked by overdue invoices."
-msgstr "Esta factura no se encuentra actualmente bloqueada por mora."
-
-#. module: account_overdue_control
-#. odoo-python
-#: code:addons/account_overdue_control/models/sale_order.py:0
-msgid "This sales order is not currently blocked by overdue invoices."
-msgstr "Esta orden de venta no se encuentra actualmente bloqueada por mora."
 
 #. module: account_overdue_control
 #: model:ir.model.fields,field_description:account_overdue_control.field_res_company__overdue_tolerance
@@ -486,14 +447,8 @@ msgstr "El monto vencido tolerado debe ser mayor o igual a 0."
 
 #. module: account_overdue_control
 #: model:res.groups,comment:account_overdue_control.group_overdue_control_bypass
-msgid ""
-"Users in this group can authorize and bypass the overdue invoices block on "
-"sales orders and customer invoices by providing a mandatory reason, and can "
-"manage customer exemptions."
-msgstr ""
-"Los usuarios de este grupo pueden autorizar y omitir el bloqueo por "
-"facturas vencidas en órdenes de venta y facturas de cliente indicando un "
-"motivo obligatorio, y pueden gestionar las exenciones de clientes."
+msgid "Users in this group can modify customer credit limits and payment terms, authorize and bypass the credit block (overdue invoices or exceeded credit limit) on sales orders and customer invoices by providing a mandatory reason, and can manage customer exemptions."
+msgstr "Los usuarios de este grupo pueden modificar el cupo de crédito y los términos de pago de los clientes, autorizar y omitir el bloqueo de crédito (facturas vencidas o cupo excedido) en órdenes de venta y facturas de cliente indicando un motivo obligatorio, y pueden gestionar las exenciones de clientes."
 
 #. module: account_overdue_control
 #: model_terms:ir.ui.view,arch_db:account_overdue_control.view_move_form_overdue_control
@@ -519,5 +474,300 @@ msgstr ""
 #: code:addons/account_overdue_control/models/account_move.py:0
 #: code:addons/account_overdue_control/models/sale_order.py:0
 #: code:addons/account_overdue_control/wizard/overdue_bypass_wizard.py:0
-msgid "You are not authorized to bypass the overdue invoices block."
-msgstr "No está autorizado para omitir el bloqueo por facturas vencidas."
+msgid "You are not authorized to bypass the credit block."
+msgstr "No está autorizado para omitir el bloqueo de crédito."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/res_partner.py:0
+msgid "Only credit authorizers can modify customer credit limits and payment terms."
+msgstr "Solo los autorizadores de crédito pueden modificar el cupo de crédito y los términos de pago de los clientes."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/account_move.py:0
+msgid "You are not allowed to post invoices from sales orders."
+msgstr "No está autorizado para publicar facturas desde órdenes de venta."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/account_move.py:0
+msgid "%(invoice)s cannot be posted from Sales: only draft customer invoices whose lines all come from sales orders can be posted. Ask the accounting team to post it."
+msgstr "%(invoice)s no se puede publicar desde Ventas: solo se pueden publicar facturas de cliente en borrador cuyas líneas provengan todas de órdenes de venta. Solicite al equipo contable que la publique."
+
+#. module: account_overdue_control
+#. odoo-python
+#: model:ir.actions.act_window,name:account_overdue_control.action_credit_request_wizard_partner
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Request Credit Conditions"
+msgstr "Solicitar condiciones de crédito"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Request Unblock"
+msgstr "Solicitar desbloqueo"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/overdue_control_mixin.py:0
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "This document is not currently blocked by credit control."
+msgstr "Este documento no se encuentra actualmente bloqueado por control de crédito."
+
+#. module: account_overdue_control
+#. odoo-python
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Cash (immediate payment)"
+msgstr "Contado (pago inmediato)"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Credit limit: %(old)s → %(new)s"
+msgstr "Cupo de crédito: %(old)s → %(new)s"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Payment terms: %(old)s → %(new)s"
+msgstr "Términos de pago: %(old)s → %(new)s"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Change the credit limit or the payment terms to request."
+msgstr "Modifique el cupo de crédito o los términos de pago que desea solicitar."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Credit conditions request"
+msgstr "Solicitud de condiciones de crédito"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Unblock request"
+msgstr "Solicitud de desbloqueo"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Block: %(message)s"
+msgstr "Bloqueo: %(message)s"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "Reason: %(reason)s"
+msgstr "Motivo: %(reason)s"
+
+#. module: account_overdue_control
+#: model:ir.model,name:account_overdue_control.model_account_credit_request_wizard
+msgid "Credit Request Wizard"
+msgstr "Asistente de solicitud de crédito"
+
+#. module: account_overdue_control
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__block_message
+msgid "Block Summary"
+msgstr "Resumen del bloqueo"
+
+#. module: account_overdue_control
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__current_credit_limit
+msgid "Current Credit Limit"
+msgstr "Cupo de crédito actual"
+
+#. module: account_overdue_control
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__current_payment_term_id
+msgid "Current Payment Terms"
+msgstr "Términos de pago actuales"
+
+#. module: account_overdue_control
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__credit_limit
+msgid "Requested Credit Limit"
+msgstr "Cupo de crédito solicitado"
+
+#. module: account_overdue_control
+#: model:ir.model.fields,help:account_overdue_control.field_account_credit_request_wizard__credit_limit
+msgid "0 means no credit limit."
+msgstr "0 significa sin límite de crédito."
+
+#. module: account_overdue_control
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__payment_term_id
+msgid "Requested Payment Terms"
+msgstr "Términos de pago solicitados"
+
+#. module: account_overdue_control
+#: model:ir.model.fields,help:account_overdue_control.field_account_credit_request_wizard__payment_term_id
+msgid "Leave empty for cash (immediate payment)."
+msgstr "Déjelo vacío para contado (pago inmediato)."
+
+#. module: account_overdue_control
+#: model:ir.model.fields,field_description:account_overdue_control.field_account_credit_request_wizard__reason
+msgid "Reason"
+msgstr "Motivo"
+
+#. module: account_overdue_control
+#: model:mail.activity.type,name:account_overdue_control.mail_activity_type_credit_request
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Credit Request"
+msgstr "Solicitud de crédito"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Current"
+msgstr "Actual"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Requested"
+msgstr "Solicitado"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Credit Limit"
+msgstr "Cupo de crédito"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Payment Terms"
+msgstr "Términos de pago"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Explain why this request is needed..."
+msgstr "Explique por qué necesita esta solicitud..."
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Send Request"
+msgstr "Enviar solicitud"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Immediate payment"
+msgstr "Pago inmediato"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Request Details"
+msgstr "Detalles de la solicitud"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_move_form_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_order_form_overdue_control
+msgid "Request unblock"
+msgstr "Solicitar desbloqueo"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_move_form_overdue_control
+msgid "Confirm"
+msgstr "Confirmar"
+
+#. module: account_overdue_control
+#: model:res.groups.privilege,name:account_overdue_control.privilege_sale_invoicing
+msgid "Invoicing from Sales Orders"
+msgstr "Facturación desde órdenes de venta"
+
+#. module: account_overdue_control
+#: model:res.groups,name:account_overdue_control.group_sale_invoice_from_order
+msgid "Invoice from Sales Orders"
+msgstr "Facturar desde órdenes de venta"
+
+#. module: account_overdue_control
+#: model:res.groups,comment:account_overdue_control.group_sale_invoice_from_order
+msgid "Salespeople in this group can post customer invoices created from sales orders (never invoices created from scratch), with the read-only Collections access, without the Invoicing access rights."
+msgstr "Los vendedores de este grupo pueden publicar facturas de cliente creadas desde órdenes de venta (nunca facturas creadas desde cero), con el acceso de Cobranza en solo lectura, sin tener permisos de Facturación."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid ""
+"%(record)s already has a pending %(summary)s assigned to %(user)s (due %(date)s). "
+"Wait for the credit authorizer to resolve it."
+msgstr ""
+"%(record)s ya tiene una %(summary)s pendiente asignada a %(user)s (vence %(date)s). "
+"Espere a que el autorizador de crédito la resuelva."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/wizard/credit_request_wizard.py:0
+msgid "%(user)s is not a credit authorizer."
+msgstr "%(user)s no es un autorizador de crédito."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/res_partner.py:0
+msgid "Credit conditions updated."
+msgstr "Condiciones de crédito actualizadas."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/overdue_control_mixin.py:0
+msgid "Document cancelled."
+msgstr "Documento cancelado."
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/overdue_control_mixin.py:0
+msgid "Credit block released."
+msgstr "Bloqueo de crédito liberado."
+
+#. module: account_overdue_control
+#: model:res.groups.privilege,name:account_overdue_control.privilege_credit_collections
+msgid "Credit Collections"
+msgstr "Cobranza"
+
+#. module: account_overdue_control
+#: model:res.groups,name:account_overdue_control.group_credit_collections
+msgid "Collections (read only)"
+msgstr "Cobranza (solo lectura)"
+
+#. module: account_overdue_control
+#: model:res.groups,comment:account_overdue_control.group_credit_collections
+msgid "Users in this group can read all customer invoices, credit notes and payments, and open the collection reports of the contacts (follow-up, partner ledger and aged receivable), without creating or modifying accounting records."
+msgstr "Los usuarios de este grupo pueden consultar todas las facturas, notas de crédito y pagos de clientes, y abrir los reportes de cobranza de los contactos (seguimiento, libro mayor de empresas y antigüedad de cuentas por cobrar), sin crear ni modificar registros contables."
+
+#. module: account_overdue_control
+#: model:ir.ui.menu,name:account_overdue_control.menu_credit_collections
+msgid "Collections"
+msgstr "Cobranza"
+
+#. module: account_overdue_control
+#: model:ir.ui.menu,name:account_overdue_control.menu_credit_collections_invoices
+msgid "Customer Invoices"
+msgstr "Facturas de cliente"
+
+#. module: account_overdue_control
+#: model:ir.ui.menu,name:account_overdue_control.menu_credit_collections_payments
+msgid "Customer Payments"
+msgstr "Pagos de clientes"
+
+#. module: account_overdue_control
+#: model:ir.ui.menu,name:account_overdue_control.menu_credit_collections_aged_receivable
+msgid "Aged Receivable"
+msgstr "Antigüedad de cuentas por cobrar"
+
+#. module: account_overdue_control
+#: model:ir.ui.menu,name:account_overdue_control.menu_credit_collections_partner_ledger
+msgid "Partner Ledger"
+msgstr "Libro mayor de empresas"
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_order_form_overdue_control
+msgid "This quotation cannot be confirmed until the customer's debt is settled or a credit authorizer approves it."
+msgstr "Esta cotización no se puede confirmar hasta que se pague la deuda del cliente o un autorizador de crédito la apruebe."
+
+#. module: account_overdue_control
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_overdue_bypass_wizard_form
+#: model_terms:ir.ui.view,arch_db:account_overdue_control.view_credit_request_wizard_form
+msgid "Discard"
+msgstr "Descartar"
+
+#. module: account_overdue_control
+#. odoo-python
+#: code:addons/account_overdue_control/models/overdue_control_mixin.py:0
+msgid "Credit block bypassed: %(message)s Reason: %(reason)s"
+msgstr "Bloqueo de crédito omitido: %(message)s Motivo: %(reason)s"
