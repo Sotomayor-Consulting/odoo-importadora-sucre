@@ -11,8 +11,10 @@ punto de control: si no se confirma, no se crea la entrega.
 - **Cupo**: aviso nativo `partner_credit_warning` de Odoo (deuda + órdenes por facturar +
   documento mayor que `credit_limit`). Cupo 0 = sin límite; sin cupo propio se usa el
   predeterminado de la compañía.
-- **Facturas de órdenes**: si todas sus líneas vienen de órdenes, solo se controla el cupo, no
-  las vencidas, porque ya se controló la orden (`account.move._get_credit_control_statuses`).
+- **Facturas de órdenes**: si todas sus líneas vienen de órdenes, no se controlan vencidas
+  porque ya se controló la orden (`account.move._get_credit_control_statuses`). El cupo se sigue
+  controlando, salvo que todas las órdenes origen ya hayan sido liberadas con bypass de un
+  autorizador.
 - **Exentos**: clientes marcados por compañía, con motivo obligatorio, no se controlan por
   vencidas (`res.partner.overdue_control_exempt`).
 
@@ -49,9 +51,9 @@ contacto) y "Solicitar desbloqueo" (aviso de la orden/factura). Crea una activid
 ## Extender a otro documento
 
 Heredar `account.overdue.control.mixin` e implementar `_overdue_control_candidates` (documentos
-aún controlables) y `_overdue_control_texts` (mensajes y estado final); llamar
-`_check_overdue_control` antes de confirmar y `_after_overdue_control` después, como en
-`sale_order.py`.
+aún controlables), `_overdue_control_confirm` (confirmar/publicar) y `_overdue_control_texts`
+(mensajes y estado final); llamar `_check_overdue_control` antes de confirmar y
+`_after_overdue_control` después, como en `sale_order.py`.
 
 ## Tests
 
