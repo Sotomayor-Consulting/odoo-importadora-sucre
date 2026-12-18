@@ -11,6 +11,11 @@ from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 class TestOverdueControl(AccountTestInvoicingCommon):
 
     @classmethod
+    def get_default_groups(cls):
+        # The common test user creates customers with payment terms: only credit authorizers may.
+        return super().get_default_groups() | cls.quick_ref('account_overdue_control.group_overdue_control_bypass')
+
+    @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.today = fields.Date.context_today(cls.env.user)
