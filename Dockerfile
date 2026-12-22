@@ -180,6 +180,16 @@ COPY shared               /home/odoo/src/user/shared
 RUN ls /home/odoo/src/user/shared/*/__manifest__.py >/dev/null 2>&1 \
       || { echo 'FATAL: shared/ esta vacio; falta inicializar el submodulo'; exit 1; }
 
+# Dependencias Python de los modulos propios: cada modulo que las necesita trae
+# su requirements.txt (y las declara en 'external_dependencies' del manifest;
+# sin ellas Odoo se niega a instalarlo). Se instalan aqui, en el build, porque
+# el contenedor no puede instalar nada al arrancar: corre como 'odoo' y el
+# codigo es de solo lectura. Va tras copiar los addons, asi que se repite en
+# cada build que cambie un modulo (son pocas librerias, tarda segundos).
+RUN set -e; for f in $(find /home/odoo/src/user -name requirements.txt); do \
+      echo "Dependencias de $f"; pip3 install --no-cache-dir -r "$f"; \
+    done
+
 # Bytecode de los addons propios (mismo motivo que el del fuente; es rapido).
 RUN python3 -m compileall -q -j 0 /home/odoo/src/user || true
 
